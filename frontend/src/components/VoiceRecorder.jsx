@@ -26,7 +26,7 @@ export default function VoiceRecorder({ isRecording, isCapturing, onStart, onSto
     ? "Tap mic or say “start” (after mic is on)"
     : isCapturing
     ? 'Say "done" when finished'
-    : "Mic on — say “start” to record vitals";
+    : "Mic on — say “start” for the next patient";
 
   return (
     <div className="flex items-center gap-5" data-testid="voice-recorder">

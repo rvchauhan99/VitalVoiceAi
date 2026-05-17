@@ -77,6 +77,7 @@ export default function App() {
   const [isCapturing, setIsCapturing] = useState(false);
   const isCapturingRef = useRef(false);
   const isRecordingRef = useRef(false);
+  const micSessionActiveRef = useRef(false);
   isCapturingRef.current = isCapturing;
   isRecordingRef.current = isRecording;
   const formRef = useRef(form);
@@ -125,10 +126,12 @@ export default function App() {
     }
 
     if (isRecordingRef.current && isCapturingRef.current) {
+      micSessionActiveRef.current = true;
       return true;
     }
 
     if (isRecordingRef.current && !isCapturingRef.current) {
+      micSessionActiveRef.current = true;
       if (clearTranscript) {
         setTranscript("");
         setInterim("");
@@ -199,18 +202,33 @@ export default function App() {
     rec.onerror = (e) => {
       console.warn("speech error", e);
       if (e.error === "not-allowed") toast.error("Microphone permission denied.");
+      micSessionActiveRef.current = false;
       setIsRecording(false);
       setIsCapturing(false);
     };
 
     rec.onend = () => {
-      setIsRecording(false);
-      setIsCapturing(false);
       setInterim("");
+      if (!micSessionActiveRef.current) {
+        setIsRecording(false);
+        setIsCapturing(false);
+        return;
+      }
+      setIsRecording(true);
+      setIsCapturing(false);
+      setTimeout(() => {
+        if (!micSessionActiveRef.current) return;
+        try {
+          recognitionRef.current?.start();
+        } catch (e) {
+          console.warn("recognition restart", e);
+        }
+      }, 150);
     };
 
     try {
       rec.start();
+      micSessionActiveRef.current = true;
       if (showToast) {
         toast.message("Listening", {
           description: "Dictate vitals. Say 'done' when finished.",
@@ -219,6 +237,7 @@ export default function App() {
       return true;
     } catch (e) {
       console.warn("start error", e);
+      micSessionActiveRef.current = false;
       setIsRecording(false);
       setIsCapturing(false);
       return false;
@@ -229,12 +248,14 @@ export default function App() {
     ensureRecordingAndCapture({ clearTranscript: false, showToast: true });
 
   const stopRecording = async () => {
+    micSessionActiveRef.current = false;
     const rec = recognitionRef.current;
     if (rec) {
       try { rec.stop(); } catch (_) { /* noop */ }
     }
     setIsRecording(false);
     setIsCapturing(false);
+    setInterim("");
   };
 
   // ---------------- Extraction ----------------
@@ -261,9 +282,14 @@ export default function App() {
       setAutoFilled(filled);
       setInsights(data?.insights || []);
       setExtractSource(data?.source || null);
+      const filledDesc = `${filled.size} field${filled.size === 1 ? "" : "s"} auto-filled`;
       toast.success(
         `Vitals extracted via ${data?.source === "llm" ? "AI" : "pattern matching"}`,
-        { description: `${filled.size} field${filled.size === 1 ? "" : "s"} auto-filled` }
+        {
+          description: micSessionActiveRef.current
+            ? `${filledDesc}. Say "start" for the next patient.`
+            : filledDesc,
+        }
       );
     } catch (e) {
       console.error(e);
@@ -315,9 +341,14 @@ export default function App() {
         insights,
       };
       const { data } = await axios.post(`${API}/records`, payload);
-      toast.success("Record saved", { description: data?.patientName || data?.id });
-      setActiveRecordId(data?.id);
+      const savedName = data?.patientName || data?.id;
+      clearAll();
       fetchRecords();
+      toast.success("Record saved", {
+        description: savedName
+          ? `${savedName} — form cleared for the next patient.`
+          : "Form cleared for the next patient.",
+      });
     } catch (e) {
       console.error(e);
       toast.error("Failed to save record");
@@ -393,9 +424,12 @@ export default function App() {
       }
       case "stop": {
         toast.message("Stop", { description: "Microphone turned off." });
+        micSessionActiveRef.current = false;
         const rec = recognitionRef.current;
         if (rec) { try { rec.stop(); } catch (_) { /* noop */ } }
+        setIsRecording(false);
         setIsCapturing(false);
+        setInterim("");
         break;
       }
       case "reset": {
@@ -627,7 +661,7 @@ function VoiceCommandHints({ isRecording, isCapturing }) {
         )}
         {status === "standby" && (
           <span className="text-[#5A6B59] normal-case tracking-normal font-data" data-testid="capture-state">
-            · standby — say "start" to record
+            · form ready — say "start" for next patient
           </span>
         )}
       </div>
