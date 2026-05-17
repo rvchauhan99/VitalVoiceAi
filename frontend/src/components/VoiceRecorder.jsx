@@ -110,14 +110,18 @@ export function TranscriptBox({ transcript, interim, onChange }) {
 
   return (
     <div className="flex flex-col h-full" data-testid="transcript-section">
-      <div className="flex items-baseline justify-between mb-3">
+      <div className="flex items-baseline justify-between mb-1">
         <span className="text-[11px] uppercase tracking-[0.28em] text-[#5C5C5C] font-semibold">
           Live Transcript
         </span>
+        <span className="sr-only">Pattern Engine v2 supports digits and spoken numbers</span>
         <span className="font-data text-xs text-[#8A8A8A]">
           {transcript.length + interim.length} chars
         </span>
       </div>
+      <p className="text-xs text-[#8A8A8A] leading-relaxed mb-3">
+        Speak digits clearly, or say ninety six — Pattern Engine v2 supports both.
+      </p>
 
       <div
         ref={ref}
@@ -150,7 +154,7 @@ export function TranscriptBox({ transcript, interim, onChange }) {
       <textarea
         value={transcript}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Or type / paste a transcript here…"
+        placeholder="Or type / paste a transcript here… (digits or spoken numbers, e.g. ninety six)"
         rows={2}
         data-testid="transcript-textarea"
         className="mt-3 w-full bg-transparent border-b border-[#1E3932]/15 focus:border-[#1E3932] outline-none py-2 font-data text-sm text-[#1A1A1A] placeholder:text-[#8A8A8A]/60 resize-none"

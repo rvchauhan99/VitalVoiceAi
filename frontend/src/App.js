@@ -14,6 +14,12 @@ import {
   requestMicrophonePermission,
   getMicPermissionState,
 } from "./services/speechService";
+import {
+  createAudioRecorder,
+  fetchWhisperStatus,
+  isWhisperConfigured,
+  transcribeAudioBlob,
+} from "./services/whisperService";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -72,7 +78,12 @@ export default function App() {
   const [extractSource, setExtractSource] = useState(null); // "llm" | "regex" | null
 
   const recognitionRef = useRef(null);
+  const audioRecorderRef = useRef(null);
   const supported = isSpeechSupported();
+  const whisperConfigured = isWhisperConfigured();
+  const [whisperAvailable, setWhisperAvailable] = useState(false);
+  const [useWhisper, setUseWhisper] = useState(false);
+  const [transcribingWhisper, setTranscribingWhisper] = useState(false);
   const [micPermission, setMicPermission] = useState("unknown"); // granted | denied | prompt | unknown
   // Two-tier voice flow:
   //   isRecording = recognition is on (mic active)
@@ -121,8 +132,78 @@ export default function App() {
 
   useEffect(() => { fetchRecords(); }, [fetchRecords]);
 
+  useEffect(() => {
+    if (!whisperConfigured) return;
+    fetchWhisperStatus().then(({ enabled }) => setWhisperAvailable(enabled));
+  }, [whisperConfigured]);
+
+  const transcribeWhisperRecording = async () => {
+    const recorder = audioRecorderRef.current;
+    if (!recorder) return;
+    audioRecorderRef.current = null;
+    setTranscribingWhisper(true);
+    try {
+      toast.message("Transcribing with Whisper…");
+      const blob = await recorder.stop();
+      const text = await transcribeAudioBlob(blob);
+      if (text) {
+        setTranscript((prev) => (prev ? `${prev} ${text}` : text).replace(/\s+/g, " ").trim());
+        toast.success("Whisper transcript ready", { description: "Tap Extract Vitals to fill the form." });
+      } else {
+        toast.error("No speech detected in recording.");
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error("Whisper transcription failed.", {
+        description: e?.response?.data?.detail || e.message,
+      });
+    } finally {
+      setTranscribingWhisper(false);
+    }
+  };
+
   // ---------------- Speech Recognition ----------------
   const ensureRecordingAndCapture = async ({ clearTranscript = true, showToast = true } = {}) => {
+    if (useWhisper && whisperAvailable) {
+      if (isRecordingRef.current) {
+        micSessionActiveRef.current = true;
+        if (clearTranscript) {
+          setTranscript("");
+          setInterim("");
+        }
+        setIsCapturing(true);
+        return true;
+      }
+      const perm = await requestMicrophonePermission();
+      getMicPermissionState().then(setMicPermission);
+      if (!perm.ok) {
+        toast.error("Microphone permission required for Whisper recording.");
+        return false;
+      }
+      try {
+        const recorder = createAudioRecorder();
+        await recorder.start();
+        audioRecorderRef.current = recorder;
+        if (clearTranscript) {
+          setTranscript("");
+          setInterim("");
+        }
+        setIsRecording(true);
+        setIsCapturing(true);
+        micSessionActiveRef.current = true;
+        if (showToast) {
+          toast.message("Recording for Whisper", {
+            description: "Speak vitals, then tap stop or say 'done'.",
+          });
+        }
+        return true;
+      } catch (e) {
+        console.error(e);
+        toast.error("Could not start audio recording.");
+        return false;
+      }
+    }
+
     if (!supported) {
       toast.error("Speech recognition not available. Use the textarea or Demo button.");
       return false;
@@ -252,6 +333,13 @@ export default function App() {
 
   const stopRecording = async () => {
     micSessionActiveRef.current = false;
+    if (useWhisper && whisperAvailable && audioRecorderRef.current) {
+      setIsRecording(false);
+      setIsCapturing(false);
+      setInterim("");
+      await transcribeWhisperRecording();
+      return;
+    }
     const rec = recognitionRef.current;
     if (rec) {
       try { rec.stop(); } catch (_) { /* noop */ }
@@ -287,7 +375,7 @@ export default function App() {
       setExtractSource(data?.source || null);
       const filledDesc = `${filled.size} field${filled.size === 1 ? "" : "s"} auto-filled`;
       toast.success(
-        `Vitals extracted via ${data?.source === "llm" ? "AI" : "pattern matching"}`,
+        `Vitals extracted via ${data?.source === "llm" ? "AI" : "Pattern Engine v2"}`,
         {
           description: micSessionActiveRef.current
             ? `${filledDesc}. Say "start" for the next patient.`
@@ -430,9 +518,18 @@ export default function App() {
         break;
       }
       case "done": {
-        toast.success("Done", { description: "Extracting vitals from speech…" });
         setIsCapturing(false);
         setInterim("");
+        if (useWhisper && whisperAvailable && audioRecorderRef.current) {
+          toast.success("Done", { description: "Transcribing with Whisper, then extracting…" });
+          micSessionActiveRef.current = false;
+          setIsRecording(false);
+          transcribeWhisperRecording().then(() => {
+            setTimeout(() => extract(), 200);
+          });
+          break;
+        }
+        toast.success("Done", { description: "Extracting vitals from speech…" });
         setTranscript((current) => {
           setTimeout(() => extract(current), 60);
           return current;
@@ -485,7 +582,11 @@ export default function App() {
             <MicStatusBadge state={micPermission} supported={supported} isRecording={isRecording} />
             <span className="hidden md:inline-flex items-center gap-2 font-data text-[11px] uppercase tracking-wider text-[#5C5C5C] px-3 py-1.5 bg-[#F2F0EA] border border-[#1E3932]/10">
               <Activity className="w-3 h-3 text-[#8A9A86]" />
-              {extractSource === "llm" ? "AI Engine · Online" : extractSource === "regex" ? "Pattern Engine" : "Engine Standby"}
+              {extractSource === "llm"
+                ? "AI Engine · Online"
+                : extractSource === "regex"
+                ? "Pattern Engine v2"
+                : "Engine Standby"}
             </span>
             <button
               onClick={runDemo}
@@ -544,7 +645,27 @@ export default function App() {
                   onStart={startRecording}
                   onStop={stopRecording}
                 />
-                <VoiceCommandHints isRecording={isRecording} isCapturing={isCapturing} />
+                {whisperConfigured && whisperAvailable && (
+                  <label className="flex items-center gap-2 text-sm text-[#5C5C5C] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={useWhisper}
+                      onChange={(e) => setUseWhisper(e.target.checked)}
+                      disabled={isRecording || transcribingWhisper}
+                      data-testid="whisper-toggle"
+                      className="accent-[#1E3932]"
+                    />
+                    Use offline Whisper (local STT)
+                    {transcribingWhisper && (
+                      <span className="text-xs text-[#8A8A8A]">transcribing…</span>
+                    )}
+                  </label>
+                )}
+                <VoiceCommandHints
+                  isRecording={isRecording}
+                  isCapturing={isCapturing}
+                  whisperMode={useWhisper && whisperAvailable}
+                />
                 {!supported && <MicDisabledBanner />}
                 <TranscriptBox transcript={transcript} interim={interim} onChange={setTranscript} />
 
@@ -595,7 +716,8 @@ export default function App() {
         </div>
 
         <footer className="mt-10 text-center font-data text-[11px] uppercase tracking-[0.3em] text-[#8A8A8A]">
-          VitalVoice AI · Proof of Concept · {extractSource === "llm" ? "AI extraction" : "Pattern extraction"}
+          VitalVoice AI · Proof of Concept ·{" "}
+          {extractSource === "llm" ? "AI extraction" : "Pattern Engine v2"}
         </footer>
       </main>
     </div>
@@ -651,7 +773,7 @@ function MicStatusBadge({ state, supported, isRecording }) {
 }
 
 // ---------------- Voice Command Hints ----------------
-function VoiceCommandHints({ isRecording, isCapturing }) {
+function VoiceCommandHints({ isRecording, isCapturing, whisperMode = false }) {
   const status = !isRecording
     ? "idle"
     : isCapturing
@@ -682,7 +804,12 @@ function VoiceCommandHints({ isRecording, isCapturing }) {
           </span>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 font-data text-[11px] text-[#1A1A1A]" data-testid="voice-command-list">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 font-data text-[11px] text-[#1A1A1A]"       data-testid="voice-command-list">
+        {whisperMode && (
+          <p className="col-span-2 text-[11px] text-[#5C5C5C] mb-1 font-data">
+            Whisper mode: record audio, then stop mic or tap Extract Vitals.
+          </p>
+        )}
         <div><span className="text-[#8A9A86]">say</span> <b>"start"</b> — turn on mic and begin recording</div>
         <div><span className="text-[#8A9A86]">say</span> <b>"done"</b> — extract & fill form</div>
         <div><span className="text-[#8A9A86]">say</span> <b>"stop"</b> — stop recording</div>

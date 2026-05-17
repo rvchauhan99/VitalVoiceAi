@@ -6,9 +6,12 @@ Provides:
 - GET  /api/records         : list saved records
 - GET  /api/records/{id}    : fetch single record
 - DELETE /api/records/{id}  : delete record
+- POST /api/transcribe      : optional local Whisper STT (WHISPER_ENABLED)
+- GET  /api/transcribe/status
 """
 
-from fastapi import FastAPI, APIRouter, HTTPException
+import tempfile
+from fastapi import FastAPI, APIRouter, HTTPException, File, UploadFile
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -22,6 +25,9 @@ from typing import List, Optional, Literal
 from datetime import datetime, timezone
 
 from pydantic import BaseModel, Field, ConfigDict
+
+from parsers.vitals_parser import extract_vitals_from_transcript
+from transcription.whisper_service import is_whisper_enabled, transcribe_audio_file
 
 # Load env
 ROOT_DIR = Path(__file__).parent
@@ -74,6 +80,16 @@ class ExtractResponse(BaseModel):
     source: str  # "llm" or "regex"
 
 
+class TranscribeResponse(BaseModel):
+    transcript: str
+    source: str = "whisper"
+
+
+class WhisperStatusResponse(BaseModel):
+    enabled: bool
+    model: Optional[str] = None
+
+
 class PatientRecord(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -112,92 +128,16 @@ class PatientRecordCreate(BaseModel):
     insights: List[Insight] = []
 
 
-# -------------------- Regex Fallback --------------------
+# -------------------- Pattern extraction (free) --------------------
 def regex_extract(transcript: str) -> ExtractedVitals:
-    t = transcript.lower().replace("\n", " ").strip()
-    vitals = ExtractedVitals()
+    """Enhanced pattern engine v2 — no OpenAI required."""
+    data = extract_vitals_from_transcript(transcript)
+    return ExtractedVitals(**data)
 
-    # Blood pressure
-    m = re.search(r"(\d{2,3})\s*(?:by|/|over)\s*(\d{2,3})", t)
-    if m:
-        vitals.bloodPressure = f"{m.group(1)}/{m.group(2)}"
 
-    # Temperature
-    m = re.search(r"(?:temperature|temp|fever)\s*(?:is|of)?\s*(\d{2,3}(?:\.\d+)?)", t)
-    if m:
-        try:
-            vitals.temperature = float(m.group(1))
-        except ValueError:
-            pass
-
-    # Pulse / heart rate
-    m = re.search(r"(?:pulse|heart\s*rate|hr)\s*(?:is|of)?\s*(\d{2,3})", t)
-    if m:
-        vitals.pulse = int(m.group(1))
-
-    # SpO2 / oxygen
-    m = re.search(r"(?:spo2|oxygen|saturation|sat)\s*(?:is|of)?\s*(\d{2,3})", t)
-    if m:
-        vitals.spo2 = int(m.group(1))
-
-    # Respiratory rate
-    m = re.search(r"(?:respiratory\s*rate|resp\s*rate|breathing\s*rate|rr)\s*(?:is|of)?\s*(\d{1,3})", t)
-    if m:
-        vitals.respiratoryRate = int(m.group(1))
-
-    # Age
-    m = re.search(r"age\s*(?:is|of)?\s*(\d{1,3})|(\d{1,3})\s*(?:years?\s*old|yo)", t)
-    if m:
-        age_str = m.group(1) or m.group(2)
-        try:
-            vitals.age = int(age_str)
-        except (TypeError, ValueError):
-            pass
-
-    # Gender
-    if re.search(r"\b(male|man|gentleman)\b", t) and not re.search(r"\bfemale\b", t):
-        vitals.gender = "male"
-    elif re.search(r"\b(female|woman|lady)\b", t):
-        vitals.gender = "female"
-
-    # Height (feet and inches)
-    m = re.search(
-        r"(?:(?:height|ht)\s*(?:is|of)?\s*)?(\d)\s*(?:'|ft|foot|feet)\s*(\d{1,2})",
-        t,
-    )
-    if m:
-        try:
-            vitals.heightFeet = int(m.group(1))
-            vitals.heightInches = min(max(int(m.group(2)), 0), 11)
-        except ValueError:
-            pass
-
-    # Weight (lbs)
-    m = re.search(
-        r"(?:weight|wt)\s*(?:is|of)?\s*(\d{2,3}(?:\.\d+)?)\s*(?:lbs?|pounds?)"
-        r"|(\d{2,3}(?:\.\d+)?)\s*(?:lbs?|pounds?)",
-        t,
-    )
-    if m:
-        try:
-            vitals.weightLbs = float(m.group(1) or m.group(2))
-        except (TypeError, ValueError):
-            pass
-
-    # Patient name (heuristic: "patient name <X>" or "name is <X>")
-    m = re.search(
-        r"(?:patient\s+name|name\s+is|patient)\s+"
-        r"([a-z][a-z\s\.]{1,40}?)"
-        r"(?=,|\.|temperature|temp|blood|pulse|oxygen|spo2|age|gender|respiratory|height|weight|feet|pounds|$)",
-        t,
-    )
-    if m:
-        name = m.group(1).strip().title()
-        # avoid trivial captures
-        if 2 <= len(name) <= 40 and name.lower() not in {"is", "the"}:
-            vitals.patientName = name
-
-    return vitals
+def _extraction_mode() -> str:
+    """auto | regex | llm — regex forces free path even if API key is set."""
+    return os.environ.get("EXTRACTION_MODE", "auto").strip().lower()
 
 
 def compute_insights(v: ExtractedVitals) -> List[Insight]:
@@ -389,22 +329,73 @@ async def extract_vitals(req: ExtractRequest):
     if not transcript:
         raise HTTPException(status_code=400, detail="Transcript is empty")
 
-    source = "regex"
-    vitals = await llm_extract(transcript)
-    if vitals is not None:
-        # Merge: if LLM missed a field, fill from regex
-        rx = regex_extract(transcript)
-        merged = vitals.model_dump()
-        for k, val in rx.model_dump().items():
-            if merged.get(k) in (None, "") and val not in (None, ""):
-                merged[k] = val
-        vitals = ExtractedVitals(**merged)
-        source = "llm"
+    mode = _extraction_mode()
+    rx = regex_extract(transcript)
+
+    if mode == "regex":
+        vitals = rx
+        source = "regex"
+    elif mode == "llm":
+        vitals = await llm_extract(transcript)
+        if vitals is None:
+            vitals = rx
+            source = "regex"
+        else:
+            merged = vitals.model_dump()
+            for k, val in rx.model_dump().items():
+                if merged.get(k) in (None, "") and val not in (None, ""):
+                    merged[k] = val
+            vitals = ExtractedVitals(**merged)
+            source = "llm"
     else:
-        vitals = regex_extract(transcript)
+        # auto: use LLM only when key is configured
+        vitals = await llm_extract(transcript)
+        if vitals is not None:
+            merged = vitals.model_dump()
+            for k, val in rx.model_dump().items():
+                if merged.get(k) in (None, "") and val not in (None, ""):
+                    merged[k] = val
+            vitals = ExtractedVitals(**merged)
+            source = "llm"
+        else:
+            vitals = rx
+            source = "regex"
 
     insights = compute_insights(vitals)
     return ExtractResponse(vitals=vitals, insights=insights, source=source)
+
+
+@api.get("/transcribe/status", response_model=WhisperStatusResponse)
+async def transcribe_status():
+    model = os.environ.get("WHISPER_MODEL", "base.en") if is_whisper_enabled() else None
+    return WhisperStatusResponse(enabled=is_whisper_enabled(), model=model)
+
+
+@api.post("/transcribe", response_model=TranscribeResponse)
+async def transcribe_audio(file: UploadFile = File(...)):
+    if not is_whisper_enabled():
+        raise HTTPException(
+            status_code=503,
+            detail="Whisper is disabled. Set WHISPER_ENABLED=true and install faster-whisper.",
+        )
+    suffix = Path(file.filename or "audio.webm").suffix or ".webm"
+    try:
+        contents = await file.read()
+        if not contents:
+            raise HTTPException(status_code=400, detail="Empty audio file")
+        with tempfile.NamedTemporaryFile(delete=True, suffix=suffix) as tmp:
+            tmp.write(contents)
+            tmp.flush()
+            text = transcribe_audio_file(tmp.name)
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+    except Exception as e:
+        logger.exception("Whisper transcription failed")
+        raise HTTPException(status_code=500, detail="Transcription failed") from e
+
+    if not text:
+        raise HTTPException(status_code=400, detail="No speech detected in audio")
+    return TranscribeResponse(transcript=text, source="whisper")
 
 
 @api.post("/records", response_model=PatientRecord)

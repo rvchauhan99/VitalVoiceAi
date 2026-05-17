@@ -5,6 +5,8 @@ Each section has **questions you might get** and **reference answers** based on 
 
 **How to study:** Read Part 1–3 first (big picture), then Part 4–6 (technical depth), then Part 7 (demo script). Quiz yourself by covering the answers.
 
+**See also:** [FREE_TIER_AND_BACKEND_PORTABILITY.md](./FREE_TIER_AND_BACKEND_PORTABILITY.md) — short overview: free vs AI modes, current stack, any backend.
+
 ---
 
 ## Part 1 — Elevator pitch (30 seconds)
