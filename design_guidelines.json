@@ -1,0 +1,122 @@
+{
+  "theme": "light",
+  "archetype": "1 - Organic & Earthy (Warm/Bone white base, Deep Forest Green, Sage, Terracotta)",
+  "vibe": "Premium, highly precise, reassuring, magical (the AI auto-fill moment). Feels like a high-end private clinic command center, avoiding the generic cold 'hospital blue' or 'SaaS purple'.",
+  "colors": {
+    "background": "#FAF9F6",
+    "surface": "#FFFFFF",
+    "surface_alt": "#F2F0EA",
+    "primary": "#1E3932",
+    "secondary": "#8A9A86",
+    "accent": "#C05A44",
+    "text": {
+      "primary": "#1A1A1A",
+      "secondary": "#5C5C5C",
+      "muted": "#8A8A8A",
+      "inverse": "#FFFFFF"
+    },
+    "status": {
+      "normal": "#8A9A86",
+      "warning": "#E8A365",
+      "critical": "#C05A44"
+    },
+    "ai_active": "linear-gradient(90deg, #8A9A86, #1E3932)"
+  },
+  "typography": {
+    "fonts": {
+      "headings": "Outfit, sans-serif",
+      "body": "Manrope, sans-serif",
+      "data": "JetBrains Mono, monospace"
+    },
+    "rules": {
+      "h1": "text-4xl sm:text-5xl font-black tracking-tighter text-primary",
+      "h2": "text-2xl sm:text-3xl font-bold tracking-tight text-primary",
+      "h3": "text-xl sm:text-2xl font-medium tracking-tight",
+      "h4": "text-lg font-medium",
+      "body": "text-base leading-relaxed",
+      "label": "text-xs uppercase tracking-[0.2em] font-semibold text-secondary",
+      "data_value": "font-data text-2xl tracking-tight font-medium"
+    }
+  },
+  "spacing_and_layout": {
+    "philosophy": "Control Room Grid. High density but extreme clarity. Use optical alignment and 1px hard borders instead of soft drop shadows.",
+    "grid": {
+      "base": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4 lg:grid-rows-[auto_1fr]",
+      "gap": "gap-1 md:gap-px",
+      "container_background": "bg-border/40 (used to create 1px grid lines when items have white background)"
+    },
+    "panels": {
+      "sidebar": "col-span-1 border-r border-border/40 p-6 bg-surface",
+      "main_content": "col-span-1 md:col-span-2 lg:col-span-3 grid grid-cols-1 lg:grid-cols-2 gap-px bg-border/40",
+      "transcript_section": "bg-surface p-8 lg:col-span-1 flex flex-col",
+      "form_section": "bg-surface p-8 lg:col-span-1 border-l border-border/40"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-primary text-inverse hover:bg-primary/90 px-6 py-3 rounded-none font-medium tracking-wide transition-all border border-primary",
+      "secondary": "bg-transparent text-primary hover:bg-surface_alt px-6 py-3 rounded-none font-medium border border-primary/20",
+      "record_btn": "relative rounded-full bg-surface border border-border w-16 h-16 flex items-center justify-center hover:bg-surface_alt transition-all group",
+      "record_btn_active": "relative rounded-full bg-accent text-inverse w-16 h-16 flex items-center justify-center shadow-[0_0_30px_rgba(192,90,68,0.4)] transition-all animate-pulse"
+    },
+    "cards": {
+      "base": "bg-surface border border-border/40 rounded-none shadow-none",
+      "patient_item": "p-4 border-b border-border/40 hover:bg-surface_alt transition-colors cursor-pointer group",
+      "hint_card": "bg-surface_alt p-4 border-l-2 border-primary mt-6 text-sm text-secondary"
+    },
+    "form": {
+      "input_wrapper": "relative border-b border-border/40 py-2 group focus-within:border-primary transition-colors",
+      "input": "w-full bg-transparent border-none p-0 focus:ring-0 text-primary placeholder:text-muted/50 font-data text-lg",
+      "ai_filled_flash": "absolute inset-0 bg-secondary/10 -z-10 animate-fade-out"
+    },
+    "badges": {
+      "base": "px-2 py-1 text-xs font-data uppercase tracking-wider rounded-none",
+      "normal": "bg-secondary/10 text-secondary border border-secondary/20",
+      "warning": "bg-status-warning/10 text-status-warning border border-status-warning/20",
+      "critical": "bg-accent/10 text-accent border border-accent/20"
+    }
+  },
+  "motion_and_interactions": {
+    "voice_recorder": {
+      "idle": "Static mic icon, subtle border.",
+      "recording": "Pulsing terracotta background. Render 5-7 vertical SVG bars using framer-motion that randomly scaleY between 0.2 and 1.0 continuously to simulate a live voice waveform."
+    },
+    "live_transcript": {
+      "animation": "Words appear with a slight fade-in (opacity 0 to 1) and y-translate (2px to 0) as they are added to the transcript state. Use layout animations so text flows naturally."
+    },
+    "auto_fill_glow": {
+      "effect": "When the AI extracts a value (e.g., BP 120/80) and updates the form state, trigger a framer-motion `<motion.div>` overlay inside the input's container that flashes `bg-secondary/20` and fades out over 1.5 seconds. Highlight the input text color briefly."
+    }
+  },
+  "icons_and_assets": {
+    "library": "lucide-react",
+    "recommendations": {
+      "mic": "Mic, MicOff",
+      "status": "CheckCircle2, AlertTriangle, Activity",
+      "history": "History, User",
+      "save": "Save, ArrowRight"
+    },
+    "images": [
+      {
+        "category": "hero_background_abstract",
+        "url": "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?crop=entropy&cs=srgb&fm=jpg&q=85",
+        "description": "Abstract medical AI soundwave, soft organic colors. Use as a very subtle background for the header or empty states with high opacity blending (e.g., opacity-10 or mix-blend-multiply)."
+      },
+      {
+        "category": "doctor_avatar",
+        "url": "https://images.unsplash.com/photo-1642975967602-653d378f3b5b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzl8MHwxfHNlYXJjaHwzfHxkb2N0b3IlMjB0YWJsZXQlMjBwb3J0cmFpdHxlbnwwfHx8fDE3NzkwMjk3NTN8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Male doctor in white coat. Use for the user profile avatar or demo persona in the top right corner."
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "1. Do NOT use standard Shadcn borders with high radii. Set `--radius` to `0rem` in Tailwind config for a sharp, precise, clinical look.",
+    "2. Ensure all text values inside the auto-filled form use the `JetBrains Mono` font so medical data looks highly legible and structured.",
+    "3. Build the Animated Voice Recorder as the primary visual anchor in the left/top pane. When recording, hide the mic icon and show the animated SVG waveform bars.",
+    "4. Add `data-testid` to all form inputs, the record button, the save button, and the transcript area.",
+    "5. For the AI badges (e.g., BP High), position them to the absolute right of the form input row, so they only appear when data is populated.",
+    "6. Use `framer-motion` for the auto-fill 'flash' effect on input fields. It must visually signal to the user 'AI just did this for you'.",
+    "7. Install and import `Outfit`, `Manrope`, and `JetBrains Mono` via Google Fonts in index.css.",
+    "8. Override the default HTML `<input>` styles to be completely flat, with only a bottom border (border-b), avoiding the generic boxed look."
+  ]
+}

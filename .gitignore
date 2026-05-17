@@ -1,0 +1,21 @@
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Node
+node_modules/
+frontend/build/
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/

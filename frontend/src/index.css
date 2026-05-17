@@ -1,0 +1,110 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Manrope:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+    margin: 0;
+    font-family: 'Manrope', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background: #FAF9F6;
+    color: #1A1A1A;
+}
+
+code, .font-data {
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.font-display {
+    font-family: 'Outfit', sans-serif;
+    letter-spacing: -0.02em;
+}
+
+@layer base {
+    :root {
+        --background: 42 27% 97%;       /* #FAF9F6 bone */
+        --foreground: 0 0% 10%;
+        --card: 0 0% 100%;
+        --card-foreground: 0 0% 10%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 0 0% 10%;
+        --primary: 164 30% 16%;         /* #1E3932 deep forest */
+        --primary-foreground: 0 0% 100%;
+        --secondary: 108 9% 57%;        /* #8A9A86 sage */
+        --secondary-foreground: 0 0% 100%;
+        --muted: 45 18% 93%;            /* #F2F0EA */
+        --muted-foreground: 0 0% 36%;
+        --accent: 11 50% 51%;           /* #C05A44 terracotta */
+        --accent-foreground: 0 0% 100%;
+        --destructive: 11 50% 51%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 0 0% 87%;
+        --input: 0 0% 87%;
+        --ring: 164 30% 16%;
+        --radius: 0rem;
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+    body {
+        @apply bg-background text-foreground;
+    }
+    input::placeholder, textarea::placeholder {
+        color: rgba(138, 138, 138, 0.6);
+    }
+}
+
+/* Selection */
+::selection {
+    background: #1E3932;
+    color: #FAF9F6;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(30,57,50,0.2); border-radius: 0; }
+::-webkit-scrollbar-thumb:hover { background: rgba(30,57,50,0.4); }
+
+/* Waveform pulse */
+@keyframes vv-pulse-ring {
+    0% { transform: scale(1); opacity: 0.5; }
+    100% { transform: scale(1.8); opacity: 0; }
+}
+.vv-pulse-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    border: 2px solid #C05A44;
+    animation: vv-pulse-ring 1.6s ease-out infinite;
+}
+
+@keyframes vv-fade-up {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.vv-fade-up {
+    animation: vv-fade-up 0.35s ease-out both;
+}
+
+/* Auto-fill highlight */
+@keyframes vv-flash {
+    0% { background-color: rgba(138, 154, 134, 0.0); }
+    20% { background-color: rgba(138, 154, 134, 0.35); }
+    100% { background-color: rgba(138, 154, 134, 0.0); }
+}
+.vv-flash {
+    animation: vv-flash 1.6s ease-out 1;
+}
+
+/* Grid noise */
+.vv-grain {
+    background-image:
+      radial-gradient(rgba(30,57,50,0.04) 1px, transparent 1px);
+    background-size: 24px 24px;
+}
