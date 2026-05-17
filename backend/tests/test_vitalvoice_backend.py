@@ -8,9 +8,9 @@ BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://demo-solution-1.prev
 API = f"{BASE_URL}/api"
 
 DEMO_TRANSCRIPT = (
-    "Patient John Doe, age 54, male. Temperature 101 fever. "
-    "Blood pressure 140 by 90. Pulse 96. Oxygen saturation 94 percent. "
-    "Respiratory rate 22."
+    "Patient John Doe, age 54, male. Height 5 feet 10, weight 180 pounds. "
+    "Temperature 101 fever. Blood pressure 140 by 90. Pulse 96. "
+    "Oxygen saturation 94 percent. Respiratory rate 22."
 )
 
 
@@ -40,6 +40,9 @@ def test_extract_full_transcript(session):
     assert v.get("patientName") and "John" in v["patientName"]
     assert v.get("age") == 54
     assert v.get("gender") == "male"
+    assert v.get("heightFeet") == 5
+    assert v.get("heightInches") == 10
+    assert float(v.get("weightLbs")) == pytest.approx(180.0, abs=1.0)
     assert float(v.get("temperature")) == pytest.approx(101.0, abs=0.5)
     assert v.get("bloodPressure") == "140/90"
     assert v.get("pulse") == 96
@@ -70,6 +73,9 @@ def created_record(session):
         "patientName": "TEST_Jane Doe",
         "age": 30,
         "gender": "female",
+        "heightFeet": 5,
+        "heightInches": 6,
+        "weightLbs": 142.0,
         "temperature": 98.6,
         "bloodPressure": "120/80",
         "pulse": 70,

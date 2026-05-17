@@ -6,6 +6,9 @@ const FIELDS = [
   { key: "patientName", label: "Patient Name", type: "text", placeholder: "e.g. John Doe", col: 2 },
   { key: "age", label: "Age", type: "number", placeholder: "—" },
   { key: "gender", label: "Gender", type: "select", options: ["", "male", "female", "other"] },
+  { key: "heightFeet", label: "Height (ft)", type: "number", placeholder: "5", min: 1, max: 8 },
+  { key: "heightInches", label: "Height (in)", type: "number", placeholder: "10", min: 0, max: 11 },
+  { key: "weightLbs", label: "Weight (lbs)", type: "number", step: "0.1", placeholder: "165" },
   { key: "temperature", label: "Temperature (°F)", type: "number", step: "0.1", placeholder: "98.6" },
   { key: "bloodPressure", label: "Blood Pressure", type: "text", placeholder: "120/80" },
   { key: "pulse", label: "Pulse (bpm)", type: "number", placeholder: "72" },
@@ -149,6 +152,8 @@ function FieldRow({ field, value, onChange, autoFilled, insight }) {
             data-testid={`input-${field.key}`}
             type={field.type}
             step={field.step}
+            min={field.min}
+            max={field.max}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={field.placeholder}

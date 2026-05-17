@@ -22,6 +22,9 @@ const EMPTY_FORM = {
   patientName: "",
   age: "",
   gender: "",
+  heightFeet: "",
+  heightInches: "",
+  weightLbs: "",
   temperature: "",
   bloodPressure: "",
   pulse: "",
@@ -31,7 +34,7 @@ const EMPTY_FORM = {
 };
 
 const DEMO_TRANSCRIPT =
-  "Patient John Doe, age 54, male. Temperature 101 fever. Blood pressure 140 by 90. Pulse 96. Oxygen saturation 94 percent. Respiratory rate 22.";
+  "Patient John Doe, age 54, male. Height 5 feet 10, weight 180 pounds. Temperature 101 fever. Blood pressure 140 by 90. Pulse 96. Oxygen saturation 94 percent. Respiratory rate 22.";
 
 const VOICE_COMMANDS = {
   start: ["start"],
@@ -321,7 +324,15 @@ export default function App() {
   };
 
   const saveRecord = async () => {
-    if (!form.patientName && !form.bloodPressure && !form.pulse && !form.temperature) {
+    if (
+      !form.patientName &&
+      !form.bloodPressure &&
+      !form.pulse &&
+      !form.temperature &&
+      !form.heightFeet &&
+      !form.heightInches &&
+      !form.weightLbs
+    ) {
       toast.error("Add at least a patient name or one vital before saving.");
       return;
     }
@@ -331,6 +342,9 @@ export default function App() {
         patientName: form.patientName || null,
         age: form.age ? parseInt(form.age, 10) : null,
         gender: form.gender || null,
+        heightFeet: form.heightFeet ? parseInt(form.heightFeet, 10) : null,
+        heightInches: form.heightInches !== "" ? parseInt(form.heightInches, 10) : null,
+        weightLbs: form.weightLbs ? parseFloat(form.weightLbs) : null,
         temperature: form.temperature ? parseFloat(form.temperature) : null,
         bloodPressure: form.bloodPressure || null,
         pulse: form.pulse ? parseInt(form.pulse, 10) : null,
@@ -362,6 +376,9 @@ export default function App() {
       patientName: r.patientName || "",
       age: r.age ?? "",
       gender: r.gender || "",
+      heightFeet: r.heightFeet ?? "",
+      heightInches: r.heightInches ?? "",
+      weightLbs: r.weightLbs ?? "",
       temperature: r.temperature ?? "",
       bloodPressure: r.bloodPressure || "",
       pulse: r.pulse ?? "",
@@ -496,7 +513,7 @@ export default function App() {
               <span className="text-[#C05A44]">AI fills the chart.</span>
             </motion.h1>
             <p className="mt-4 text-[#5C5C5C] max-w-xl leading-relaxed">
-              A voice-first patient intake demo. Speak vitals naturally — temperature, BP, pulse, SpO₂, respiratory rate — and watch the form populate itself with clinical insights flagged in real time.
+              A voice-first patient intake demo. Speak vitals naturally — height, weight, temperature, BP, pulse, SpO₂, respiratory rate — and watch the form populate itself with clinical insights flagged in real time.
             </p>
           </div>
           <div className="md:justify-self-end">
@@ -506,7 +523,7 @@ export default function App() {
                 Try Saying
               </div>
               <p className="font-data text-sm text-[#1A1A1A] leading-relaxed">
-                "Patient John Doe, age 54, male. Temperature 101 fever. Blood pressure 140 by 90. Pulse 96. Oxygen 94 percent. Respiratory rate 22."
+                "Patient John Doe, age 54, male. Height 5 feet 10, weight 180 pounds. Temperature 101 fever. Blood pressure 140 by 90. Pulse 96. Oxygen 94 percent. Respiratory rate 22."
               </p>
             </div>
           </div>

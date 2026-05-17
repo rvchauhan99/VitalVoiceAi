@@ -1,7 +1,7 @@
 # VitalVoice AI — PRD
 
 ## Problem Statement
-Healthcare demo POC where doctors/nurses dictate patient vitals (temperature, BP, pulse, SpO₂, respiratory rate, name, age, gender). The system:
+Healthcare demo POC where doctors/nurses dictate patient vitals (height in ft/in, weight in lbs, temperature, BP, pulse, SpO₂, respiratory rate, name, age, gender). The system:
 1. Captures voice via the browser microphone.
 2. Converts speech → text in real time.
 3. Extracts medical parameters using OpenAI (gpt-4o-mini via `OPENAI_API_KEY`) with regex fallback.

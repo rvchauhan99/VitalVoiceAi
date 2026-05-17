@@ -53,6 +53,9 @@ class ExtractedVitals(BaseModel):
     patientName: Optional[str] = None
     age: Optional[int] = None
     gender: Optional[Literal["male", "female", "other"]] = None
+    heightFeet: Optional[int] = None
+    heightInches: Optional[int] = None
+    weightLbs: Optional[float] = None
     temperature: Optional[float] = None
     bloodPressure: Optional[str] = None
     pulse: Optional[int] = None
@@ -78,6 +81,9 @@ class PatientRecord(BaseModel):
     patientName: Optional[str] = None
     age: Optional[int] = None
     gender: Optional[str] = None
+    heightFeet: Optional[int] = None
+    heightInches: Optional[int] = None
+    weightLbs: Optional[float] = None
     temperature: Optional[float] = None
     bloodPressure: Optional[str] = None
     pulse: Optional[int] = None
@@ -93,6 +99,9 @@ class PatientRecordCreate(BaseModel):
     patientName: Optional[str] = None
     age: Optional[int] = None
     gender: Optional[str] = None
+    heightFeet: Optional[int] = None
+    heightInches: Optional[int] = None
+    weightLbs: Optional[float] = None
     temperature: Optional[float] = None
     bloodPressure: Optional[str] = None
     pulse: Optional[int] = None
@@ -151,8 +160,37 @@ def regex_extract(transcript: str) -> ExtractedVitals:
     elif re.search(r"\b(female|woman|lady)\b", t):
         vitals.gender = "female"
 
+    # Height (feet and inches)
+    m = re.search(
+        r"(?:(?:height|ht)\s*(?:is|of)?\s*)?(\d)\s*(?:'|ft|foot|feet)\s*(\d{1,2})",
+        t,
+    )
+    if m:
+        try:
+            vitals.heightFeet = int(m.group(1))
+            vitals.heightInches = min(max(int(m.group(2)), 0), 11)
+        except ValueError:
+            pass
+
+    # Weight (lbs)
+    m = re.search(
+        r"(?:weight|wt)\s*(?:is|of)?\s*(\d{2,3}(?:\.\d+)?)\s*(?:lbs?|pounds?)"
+        r"|(\d{2,3}(?:\.\d+)?)\s*(?:lbs?|pounds?)",
+        t,
+    )
+    if m:
+        try:
+            vitals.weightLbs = float(m.group(1) or m.group(2))
+        except (TypeError, ValueError):
+            pass
+
     # Patient name (heuristic: "patient name <X>" or "name is <X>")
-    m = re.search(r"(?:patient\s+name|name\s+is|patient)\s+([a-z][a-z\s\.]{1,40}?)(?=,|\.|temperature|temp|blood|pulse|oxygen|spo2|age|gender|respiratory|$)", t)
+    m = re.search(
+        r"(?:patient\s+name|name\s+is|patient)\s+"
+        r"([a-z][a-z\s\.]{1,40}?)"
+        r"(?=,|\.|temperature|temp|blood|pulse|oxygen|spo2|age|gender|respiratory|height|weight|feet|pounds|$)",
+        t,
+    )
     if m:
         name = m.group(1).strip().title()
         # avoid trivial captures
@@ -235,6 +273,41 @@ def compute_insights(v: ExtractedVitals) -> List[Insight]:
             insights.append(Insight(field="respiratoryRate", level="normal",
                                     message="Normal respiratory rate"))
 
+    # BMI (when height and weight present)
+    if (
+        v.heightFeet is not None
+        and v.heightInches is not None
+        and v.weightLbs is not None
+    ):
+        height_in = v.heightFeet * 12 + v.heightInches
+        if height_in > 0:
+            bmi = (v.weightLbs / (height_in ** 2)) * 703
+            if bmi >= 30:
+                insights.append(Insight(
+                    field="weightLbs", level="critical",
+                    message=f"Obesity (BMI {bmi:.1f})",
+                ))
+            elif bmi >= 25:
+                insights.append(Insight(
+                    field="weightLbs", level="warning",
+                    message=f"Overweight (BMI {bmi:.1f})",
+                ))
+            elif bmi < 17:
+                insights.append(Insight(
+                    field="weightLbs", level="critical",
+                    message=f"Underweight (BMI {bmi:.1f})",
+                ))
+            elif bmi < 18.5:
+                insights.append(Insight(
+                    field="weightLbs", level="warning",
+                    message=f"Underweight (BMI {bmi:.1f})",
+                ))
+            else:
+                insights.append(Insight(
+                    field="weightLbs", level="normal",
+                    message=f"Healthy BMI ({bmi:.1f})",
+                ))
+
     return insights
 
 
@@ -247,6 +320,9 @@ Return ONLY valid JSON (no markdown, no commentary) with this exact schema:
   "patientName": string | null,
   "age": integer | null,
   "gender": "male" | "female" | "other" | null,
+  "heightFeet": integer | null,     // feet part of height
+  "heightInches": integer | null,   // inches part (0-11)
+  "weightLbs": number | null,       // body weight in pounds
   "temperature": number | null,     // in Fahrenheit
   "bloodPressure": string | null,   // "<sys>/<dia>" e.g. "120/80"
   "pulse": integer | null,          // bpm
@@ -258,6 +334,8 @@ Return ONLY valid JSON (no markdown, no commentary) with this exact schema:
 Rules:
 - Use null when a field is not present in the transcript.
 - Normalize phrases like "140 by 90" -> "140/90".
+- Normalize height like "5 foot 10" or "5'10" -> heightFeet 5, heightInches 10.
+- Normalize weight like "180 pounds" or "180 lbs" -> weightLbs 180.
 - Convert "ninety four percent" -> 94.
 - Do not invent values."""
 

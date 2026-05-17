@@ -37,7 +37,15 @@ export default function PatientHistory({ records, onSelect, onDelete, activeId }
                   {r.patientName || "Unnamed Patient"}
                 </div>
                 <div className={`font-data text-[11px] mt-0.5 ${activeId === r.id ? "text-white/70" : "text-[#8A8A8A]"}`}>
-                  {r.bloodPressure ? `BP ${r.bloodPressure}` : ""}
+                  {r.heightFeet != null && r.heightFeet !== ""
+                    ? `${r.heightFeet}'${r.heightInches ?? 0}"`
+                    : ""}
+                  {r.weightLbs != null && r.weightLbs !== ""
+                    ? `${r.heightFeet != null && r.heightFeet !== "" ? " · " : ""}${r.weightLbs} lbs`
+                    : ""}
+                  {r.bloodPressure
+                    ? `${r.heightFeet != null || r.weightLbs != null ? " · " : ""}BP ${r.bloodPressure}`
+                    : ""}
                   {r.pulse ? ` · HR ${r.pulse}` : ""}
                   {r.temperature ? ` · ${r.temperature}°F` : ""}
                 </div>
